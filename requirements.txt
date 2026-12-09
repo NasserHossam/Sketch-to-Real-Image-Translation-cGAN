@@ -1,0 +1,10 @@
+﻿torch
+torchvision
+numpy
+pillow
+matplotlib
+tqdm
+opencv-python
+scikit-image
+torchmetrics
+jupyter

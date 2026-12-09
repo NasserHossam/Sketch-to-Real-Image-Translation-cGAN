@@ -1,0 +1,20 @@
+# environment
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# datasets (download them, see README)
+data/
+
+# model weights: too large for git, published as a GitHub Release
+checkpoints/
+*.pt
+
+# training outputs: keep only the final results the README and report show
+outputs/*
+!outputs/final/
+outputs/final/val_comparison*.png
+
+# Kaggle CLI scratch folders
+kaggle_push/
+kaggle_output/
