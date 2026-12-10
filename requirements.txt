@@ -8,3 +8,4 @@ opencv-python
 scikit-image
 torchmetrics
 jupyter
+torch-fidelity
