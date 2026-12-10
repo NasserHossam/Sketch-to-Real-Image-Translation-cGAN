@@ -6,6 +6,7 @@ Loss (discriminator): BCE(real pair -> 1) + BCE(fake pair -> 0), halved
 Example:
     python src/train.py --data_root data/edges2shoes --epochs 15 --max_samples 5000   # 128 px, CPU
     python src/train.py --data_root data/edges2shoes --epochs 15 --img_size 256      # GPU
+    python src/train.py --data_root data/edges2shoes --epochs 15 --upsample resize   # no checkerboard
 Continue a finished run with learning-rate decay (5 more epochs, lr -> ~0):
     python src/train.py --epochs 20 --decay_start 15 --max_samples 5000 --resume checkpoints/last.pt
 Quick smoke test on CPU:
@@ -22,7 +23,7 @@ from torchvision.utils import save_image
 from tqdm import tqdm
 
 from dataset import PairedSketchDataset, denorm
-from models import UNetGenerator, PatchGANDiscriminator, init_weights, save_generator
+from models import UPSAMPLE_MODES, UNetGenerator, PatchGANDiscriminator, init_weights, save_generator
 from evaluate import evaluate
 
 
@@ -40,6 +41,8 @@ def parse_args():
     p.add_argument("--beta1", type=float, default=0.5)
     p.add_argument("--lambda_l1", type=float, default=100.0)
     p.add_argument("--img_size", type=int, default=128, help="power of two; 128 for CPU, 256 for GPU")
+    p.add_argument("--upsample", choices=UPSAMPLE_MODES, default="deconv",
+                   help="generator upsampling: transposed conv (paper) or resize + conv (no checkerboard)")
     p.add_argument("--max_samples", type=int, default=None, help="limit training images (for quick tests)")
     p.add_argument("--max_val", type=int, default=200, help="limit validation images")
     p.add_argument("--num_workers", type=int, default=2)
@@ -73,7 +76,8 @@ def main():
     val_dl = DataLoader(val_ds, args.batch_size, shuffle=False, num_workers=args.num_workers)
     print(f"Train: {len(train_ds)}  Val: {len(val_ds)}")
 
-    G = UNetGenerator(img_size=args.img_size).to(device)
+    G = UNetGenerator(img_size=args.img_size, upsample=args.upsample).to(device)
+    print(f"Generator upsampling: {args.upsample}")
     D = PatchGANDiscriminator().to(device)
     G.apply(init_weights)
     D.apply(init_weights)
@@ -89,6 +93,9 @@ def main():
         ck = torch.load(args.resume, map_location=device)
         if ck["args"]["img_size"] != args.img_size:
             raise SystemExit(f"Checkpoint was trained at {ck['args']['img_size']} px; pass --img_size {ck['args']['img_size']}")
+        ck_up = ck["args"].get("upsample", "deconv")
+        if ck_up != args.upsample:
+            raise SystemExit(f"Checkpoint uses --upsample {ck_up}; pass --upsample {ck_up}")
         G.load_state_dict(ck["G"]); D.load_state_dict(ck["D"])
         opt_G.load_state_dict(ck["opt_G"]); opt_D.load_state_dict(ck["opt_D"])
         start_epoch = ck["epoch"] + 1
