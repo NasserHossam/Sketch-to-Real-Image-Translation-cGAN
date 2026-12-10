@@ -4,22 +4,33 @@ A from-scratch PyTorch implementation of **Pix2Pix** that turns sketches and edg
 realistic photos, trained and compared on three datasets: **Edges2Shoes**, **Edges2Handbags** and
 the free-hand **Sketchy** database.
 
+**[▶ Try the live demo in your browser](https://huggingface.co/spaces/nirokingg/sketch-to-real-pix2pix)**
+
 ![Sketch, generated and real images for shoes and handbags](assets/hero.png)
 
 *Validation examples (never seen in training), 128 × 128 px. Full write-up: [REPORT.md](REPORT.md) · [REPORT.docx](REPORT.docx)*
 
 ## Try it
 
+**[Live demo](https://huggingface.co/spaces/nirokingg/sketch-to-real-pix2pix)**: draw a shoe or a
+handbag, or pick an example, and get a generated photo. The model runs **in your browser** with
+ONNX Runtime Web: nothing is uploaded, and each model (84 MB) downloads once and is then cached.
+Generating takes about 0.3 s.
+
+The demo centres the drawing and thins the strokes to 1 px, so it looks like the edge maps the
+models were trained on. Drawings with inner details (seams, laces, straps) work far better than
+bare outlines.
+
+Running it yourself:
+
 ```bash
 pip install -r requirements.txt
-python app.py        # opens a Gradio demo at http://127.0.0.1:7860
+python app.py                  # Gradio version, http://127.0.0.1:7860 (models download from the v1.0 release)
+python tools/export_onnx.py    # in-browser version: export the models to ONNX (exports/onnx/)
+python tools/deploy_space.py   # ...and publish them plus web/ on Hugging Face (after hf auth login)
 ```
 
-Draw a shoe or a handbag, or upload one of the example edge maps, and the model generates a
-photo. The trained models are downloaded from the [v1.0 release](../../releases) on first use. The
-demo centres the drawing and thins the strokes to 1 px, so it looks like the edge maps the models
-were trained on. Drawings with inner details (seams, laces, straps) work far better than bare
-outlines. To host it as a free Hugging Face Space: `hf auth login`, then `python tools/deploy_space.py`.
+ONNX models: [huggingface.co/nirokingg/sketch-to-real-pix2pix](https://huggingface.co/nirokingg/sketch-to-real-pix2pix).
 
 ## Results
 
@@ -148,7 +159,9 @@ tools/
   build_*_notebook.py generate the Colab / Kaggle notebooks from src/
   kaggle_run.py       push / monitor / download Kaggle runs (jobs: sketchy, upsampling)
   build_kaggle_experiment.py  generates the upsampling-experiment notebook
-  deploy_space.py     publishes app.py as a Hugging Face Space
+  export_onnx.py      exports the generators to ONNX (float16 weights) for the browser
+  deploy_space.py     publishes the ONNX models and web/ on Hugging Face
+web/                  in-browser demo (HTML/JS, ONNX Runtime Web)
 app.py                Gradio demo: draw or upload a sketch, get a photo
 notebooks/            GPU training notebooks
 outputs/final/        results tables (results.md, results.json), comparison grids, curves
