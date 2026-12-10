@@ -14,8 +14,9 @@ the free-hand **Sketchy** database.
 
 **[Live demo](https://huggingface.co/spaces/NasserHossam/sketch-to-real-pix2pix)**: draw a shoe or a
 handbag, or pick an example, and get a generated photo. The model runs **in your browser** with
-ONNX Runtime Web: nothing is uploaded, and each model (84 MB) downloads once and is then cached.
-Generating takes about 0.3 s.
+ONNX Runtime Web: nothing is uploaded, and each model (80–110 MB) downloads once and is then
+cached. Shoes and handbags use the 256 px v2.0 models (about 1–2 s per image); free-hand objects
+use the 128 px Sketchy model.
 
 The demo centres the drawing and thins the strokes to 1 px, so it looks like the edge maps the
 models were trained on. Drawings with inner details (seams, laces, straps) work far better than
@@ -60,7 +61,23 @@ Best checkpoint per dataset, on 200 validation images. All three runs use identi
 
 ![Validation L1 per epoch](outputs/final/curve_L1.png)
 
-## Experiment: removing the checkerboard artefact (in progress)
+### v2.0: 256 px on a GPU
+
+The same model, trained on a free Kaggle T4 GPU at the paper's 256 px resolution with 20,000
+Edges2Shoes pairs for 15 epochs (about 4 hours), beats the 128 px CPU model on every score:
+
+| Edges2Shoes | L1 ↓ | PSNR ↑ | SSIM ↑ |
+|---|---|---|---|
+| v1.0: 128 px, 5,000 pairs, CPU | 0.083 | 15.0 dB | 0.733 |
+| **v2.0: 256 px, 20,000 pairs, GPU** | **0.073** | **16.1 dB** | **0.748** |
+
+Laces, stitching and sole texture now come through (rows: sketch, generated, real):
+
+![256 px Edges2Shoes results](outputs/final/edges2shoes_256_comparison.jpg)
+
+The live demo uses this shoes model and the 256 px resize-conv handbags model from the experiment below.
+
+## Experiment: removing the checkerboard artefact
 
 The generated images, especially handbags, carry a faint woven grid. The paper's generator
 upsamples with 4 × 4 stride-2 **transposed convolutions**, whose kernels overlap unevenly between
@@ -80,16 +97,40 @@ frequencies. A natural photo scores about 1; a visible grid scores higher. The v
 The ranking matches what the images show: the strong grid on handbags and Sketchy, the faint one
 on shoes.
 
-**The fix being tested.** `--upsample resize` replaces each transposed convolution with a
-nearest-neighbour 2× resize followed by a 3 × 3 convolution, which covers every output pixel
-evenly. Everything else stays identical. The two variants are compared on Edges2Handbags at
-256 px on a GPU: [`notebooks/experiment_upsampling_kaggle.ipynb`](notebooks/experiment_upsampling_kaggle.ipynb)
-trains both (`python tools/kaggle_run.py push upsampling`), and
-[`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) can do the same on Colab. Both finish
-with [`tools/compare_upsampling.py`](tools/compare_upsampling.py), which reports
-L1, PSNR, SSIM, the checkerboard score, FID and LPIPS, and saves example and zoomed-in grids.
-One caveat: the resize generator has fewer parameters (39.2 M vs 54.4 M at 256 px), because its
-kernels are 3 × 3 instead of 4 × 4.
+**The fix.** `--upsample resize` replaces each transposed convolution with a nearest-neighbour
+2× resize followed by a 3 × 3 convolution, which covers every output pixel evenly. Everything
+else stays identical: Edges2Handbags at 256 px, the same 10,000 training pairs, 15 epochs,
+batch size 4, the same schedule, best epoch chosen by validation L1, on a Kaggle T4 GPU.
+
+**Result: resize-conv wins on every metric** (200 validation images):
+
+| Upsampling | L1 ↓ | PSNR ↑ | SSIM ↑ | Checkerboard ↓ | FID ↓ | LPIPS ↓ |
+|---|---|---|---|---|---|---|
+| Transposed conv (paper) | 0.119 | 13.51 dB | 0.616 | 4.38 | 175.1 | 0.375 |
+| **Resize + conv** | **0.111** | **13.81 dB** | **0.641** | **2.22** | **145.3** | **0.334** |
+
+Real photos score 1.19 on the checkerboard measure. The change halves the excess grid energy
+and cuts FID, the realism measure, by 17%, with 28% fewer parameters (39.2 M vs 54.4 M).
+In the images the difference is larger than the numbers suggest: in empty background areas
+the transposed-conv model paints pink gridded blotches, which the resize-conv model never does.
+
+Rows: sketch, transposed conv, resize + conv, real photo.
+
+![Upsampling comparison](outputs/final/upsampling_examples.jpg)
+
+32 × 32 px crops, enlarged 4×, where the grid is visible on the transposed-conv row:
+
+![Zoomed-in crops](outputs/final/upsampling_zoom.png)
+
+**Caveats.** One run per variant, so part of the gap may be run-to-run noise; validation L1
+swings a lot between epochs on handbags (the transposed-conv model's best epoch was the 3rd).
+The checkerboard score and the images agree, though, and they are the point of the change.
+
+Reproduce: `python tools/kaggle_run.py push upsampling` runs
+[`notebooks/experiment_upsampling_kaggle.ipynb`](notebooks/experiment_upsampling_kaggle.ipynb)
+on Kaggle (or use [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) on Colab), and
+[`tools/compare_upsampling.py`](tools/compare_upsampling.py) produces the table and images.
+Raw numbers: [`outputs/final/upsampling_results.json`](outputs/final/upsampling_results.json).
 
 ## Method
 
@@ -169,10 +210,11 @@ outputs/final/        results tables (results.md, results.json), comparison grid
 
 ## Limitations and next steps
 
-- Trained at 128 px on 5,000 images per dataset on a laptop CPU. The original paper uses 256 px
-  and the full datasets, so its images are sharper.
-- A checkerboard pattern from the transposed convolutions is visible, especially on handbags.
-  The resize-convolution experiment above tests the fix.
+- The v1.0 models were trained at 128 px on 5,000 images per dataset on a laptop CPU. v2.0
+  retrains shoes and handbags at 256 px on a GPU, but still on a subset (10,000–20,000 pairs, 15
+  epochs); the paper uses the full datasets, and Sketchy is still 128 px.
+- The v2.0 shoes model still uses transposed convolutions, so it keeps a faint grid; retraining it
+  with `--upsample resize`, as the experiment above suggests, is the obvious next step.
 - L1, PSNR and SSIM measure agreement with the one real photo, not realism. FID and LPIPS
   (`--extra`) measure realism, but FID on only 200 validation images is high and noisy, so it is
   only meaningful for comparing models on the same images.
