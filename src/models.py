@@ -2,6 +2,12 @@
 
 Generator:     U-Net with skip connections (preserves sketch structure).
 Discriminator: 70x70 PatchGAN conditioned on the sketch (judges local realism).
+
+Upsampling in the generator's decoder:
+  "deconv"  4x4 stride-2 transposed convolution, as in the paper. Its kernel overlaps unevenly
+            between neighbouring output pixels, which tends to leave a checkerboard pattern.
+  "resize"  nearest-neighbour 2x resize followed by a 3x3 convolution (Odena et al., 2016),
+            which covers every output pixel evenly.
 """
 import math
 
@@ -22,11 +28,24 @@ class Down(nn.Module):
         return self.block(x)
 
 
+UPSAMPLE_MODES = ("deconv", "resize")
+
+
+def upsample_conv(in_ch, out_ch, mode, bias):
+    """2x upsampling layer: transposed conv ("deconv") or resize + conv ("resize")."""
+    if mode == "deconv":
+        return nn.ConvTranspose2d(in_ch, out_ch, 4, 2, 1, bias=bias)
+    if mode == "resize":
+        return nn.Sequential(nn.Upsample(scale_factor=2, mode="nearest"),
+                             nn.Conv2d(in_ch, out_ch, 3, 1, 1, bias=bias))
+    raise ValueError(f"upsample must be one of {UPSAMPLE_MODES}, got {mode!r}")
+
+
 class Up(nn.Module):
-    def __init__(self, in_ch, out_ch, dropout=False):
+    def __init__(self, in_ch, out_ch, dropout=False, upsample="deconv"):
         super().__init__()
         layers = [
-            nn.ConvTranspose2d(in_ch, out_ch, 4, 2, 1, bias=False),
+            upsample_conv(in_ch, out_ch, upsample, bias=False),
             nn.BatchNorm2d(out_ch),
             nn.ReLU(inplace=True),
         ]
@@ -46,7 +65,7 @@ class UNetGenerator(nn.Module):
     encoder level (skip connection) so the sketch's lines reach the output.
     """
 
-    def __init__(self, in_ch=3, out_ch=3, ngf=64, img_size=256):
+    def __init__(self, in_ch=3, out_ch=3, ngf=64, img_size=256, upsample="deconv"):
         super().__init__()
         depth = int(math.log2(img_size))
         if 2 ** depth != img_size or depth < 5:
@@ -62,11 +81,13 @@ class UNetGenerator(nn.Module):
         ])
         self.bottleneck = nn.Sequential(nn.Conv2d(ngf * 8, ngf * 8, 4, 2, 1), nn.ReLU(inplace=True))
 
-        ups = [Up(ngf * 8, ngf * 8, dropout=True)]
-        ups += [Up(ngf * 16, ngf * 8, dropout=len(ups) + i < 3) for i in range(n_extra)]
-        ups += [Up(ngf * 16, ngf * 4), Up(ngf * 8, ngf * 2), Up(ngf * 4, ngf)]
+        self.upsample = upsample
+        up = lambda i, o, dropout=False: Up(i, o, dropout, upsample)  # noqa: E731
+        ups = [up(ngf * 8, ngf * 8, dropout=True)]
+        ups += [up(ngf * 16, ngf * 8, dropout=len(ups) + i < 3) for i in range(n_extra)]
+        ups += [up(ngf * 16, ngf * 4), up(ngf * 8, ngf * 2), up(ngf * 4, ngf)]
         self.ups = nn.ModuleList(ups)
-        self.final = nn.Sequential(nn.ConvTranspose2d(ngf * 2, out_ch, 4, 2, 1), nn.Tanh())
+        self.final = nn.Sequential(upsample_conv(ngf * 2, out_ch, upsample, bias=True), nn.Tanh())
 
     def forward(self, x):
         skips = []
@@ -80,13 +101,14 @@ class UNetGenerator(nn.Module):
 
 
 def save_generator(G, path, img_size):
-    torch.save({"G": G.state_dict(), "img_size": img_size}, path)
+    torch.save({"G": G.state_dict(), "img_size": img_size, "upsample": G.upsample}, path)
 
 
 def load_generator(path, device):
-    """Load weights saved by save_generator; the image size comes from the file."""
+    """Load weights saved by save_generator; image size and upsampling mode come from the file
+    (files saved before the upsampling option existed are "deconv")."""
     ck = torch.load(path, map_location=device)
-    G = UNetGenerator(img_size=ck["img_size"]).to(device)
+    G = UNetGenerator(img_size=ck["img_size"], upsample=ck.get("upsample", "deconv")).to(device)
     G.load_state_dict(ck["G"])
     G.eval()
     return G, ck["img_size"]
