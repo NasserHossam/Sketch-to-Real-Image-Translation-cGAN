@@ -1,7 +1,8 @@
 """Run the project's Kaggle notebooks from the command line.
 
-Needs a Kaggle API token at %USERPROFILE%\\.kaggle\\kaggle.json
-(kaggle.com → Settings → API → Create New Token).
+Needs a Kaggle API key at %USERPROFILE%\\.kaggle\\kaggle.json
+(kaggle.com → Settings → API → Create Legacy API Key). To use another account's key, set
+KAGGLE_CONFIG_DIR to the folder holding its kaggle.json.
 
     python tools/kaggle_run.py push [job]       # upload as a PRIVATE notebook with GPU + internet, and start it
     python tools/kaggle_run.py status [job]     # queued / running / complete / error
@@ -11,6 +12,7 @@ Jobs:
     sketchy      notebooks/train_kaggle.ipynb              -> checkpoints/sketchy, outputs/sketchy
     upsampling   notebooks/experiment_upsampling_kaggle.ipynb
                  -> checkpoints/experiments/upsampling/<mode>, outputs/experiments/upsampling_edges2handbags
+    shoes256     notebooks/train_kaggle_edges2shoes.ipynb  -> checkpoints/edges2shoes_256, outputs/edges2shoes_256
 """
 import json
 import os
@@ -25,6 +27,8 @@ JOBS = {
                 "notebook": "train_kaggle.ipynb"},
     "upsampling": {"slug": "pix2pix-upsampling-experiment", "title": "Pix2Pix Upsampling Experiment",
                    "notebook": "experiment_upsampling_kaggle.ipynb"},
+    "shoes256": {"slug": "sketch-to-real-pix2pix-shoes-256", "title": "Sketch-to-Real Pix2Pix Shoes 256",
+                 "notebook": "train_kaggle_edges2shoes.ipynb"},
 }
 
 
@@ -75,7 +79,14 @@ def download(job):
         rel = os.path.relpath(dirpath, tmp).replace("\\", "/")
         for name in files:
             src = os.path.join(dirpath, name)
-            if job == "sketchy":
+            if job == "shoes256":
+                if name == "best_generator.pt":
+                    dst = os.path.join(ROOT, "checkpoints", "edges2shoes_256", name)
+                elif name.endswith((".png", ".txt")):
+                    dst = os.path.join(ROOT, "outputs", "edges2shoes_256", name)
+                else:
+                    continue
+            elif job == "sketchy":
                 if name in ("best_generator.pt", "generator.pt"):
                     dst = os.path.join(ROOT, "checkpoints", "sketchy", name)
                 elif name.endswith((".png", ".txt", ".log")):

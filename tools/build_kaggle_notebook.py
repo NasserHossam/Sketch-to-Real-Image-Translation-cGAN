@@ -1,10 +1,16 @@
 """Build notebooks/train_kaggle.ipynb with the current src/*.py embedded.
 
 Re-run after changing anything in src/ so the notebook stays in sync:
-    python tools/build_kaggle_notebook.py
+    python tools/build_kaggle_notebook.py                         # Sketchy  -> notebooks/train_kaggle.ipynb
+    python tools/build_kaggle_notebook.py --dataset edges2shoes   # -> notebooks/train_kaggle_edges2shoes.ipynb
 """
+import argparse
 import json
 import os
+
+_p = argparse.ArgumentParser()
+_p.add_argument("--dataset", default="sketchy", choices=["sketchy", "edges2shoes", "edges2handbags"])
+DATASET = _p.parse_args().dataset
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_FILES = ["dataset.py", "models.py", "evaluate.py", "train.py", "infer.py", "prepare_sketchy.py"]
@@ -41,15 +47,15 @@ To add the results to the local project, put them in `checkpoints/sketchy/` (mod
     code("!nvidia-smi --query-gpu=name,memory.total --format=csv"),
     md("## 1. Settings"),
     code("""
-DATASET = "sketchy"       # "sketchy", "edges2shoes" or "edges2handbags"
+DATASET = "%s"       # "sketchy", "edges2shoes" or "edges2handbags"
 IMG_SIZE = 256
 EPOCHS = 15
 DECAY_START = 8           # learning rate decays linearly to ~0 after this epoch
 BATCH_SIZE = 4
 MAX_VAL = 200             # same validation size as the local runs
 # Training images per epoch (None = all). Capped so 15 epochs fit well inside Kaggle's 12-hour limit.
-MAX_SAMPLES = {"sketchy": 20000, "edges2shoes": None, "edges2handbags": 50000}[DATASET]
-"""),
+MAX_SAMPLES = {"sketchy": 20000, "edges2shoes": 20000, "edges2handbags": 20000}[DATASET]
+""" % DATASET),
     md("## 2. Folders\nCode and data go to `/tmp` (not saved); checkpoints, logs and images go to `/kaggle/working` (saved as the notebook's Output)."),
     code("""
 import os
@@ -135,7 +141,8 @@ nb = {
                  "kaggle": {"accelerator": "gpu", "isInternetEnabled": True}},
     "nbformat": 4, "nbformat_minor": 4,
 }
-out = os.path.join(ROOT, "notebooks", "train_kaggle.ipynb")
+name = "train_kaggle.ipynb" if DATASET == "sketchy" else f"train_kaggle_{DATASET}.ipynb"
+out = os.path.join(ROOT, "notebooks", name)
 with open(out, "w", encoding="utf-8") as f:
     json.dump(nb, f, indent=1)
 print("wrote", out)
