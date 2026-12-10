@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketch → Real photo (Pix2Pix, in your browser)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sketch → Real photo</h1>
+    <p>A Pix2Pix conditional GAN that turns a sketch into a photo. It runs <strong>entirely in your
+      browser</strong>: nothing is uploaded. Each model downloads once (about 84 MB) and is then
+      cached. <a href="https://github.com/NasserHossam/Sketch-to-Real-Image-Translation-cGAN" target="_blank" rel="noopener">Code, training and results</a></p>
+  </header>
+
+  <section class="controls" aria-label="Model">
+    <div class="segmented" role="radiogroup" aria-label="Model">
+      <label><input type="radio" name="model" value="shoes" checked> Shoes</label>
+      <label><input type="radio" name="model" value="handbags"> Handbags</label>
+      <label><input type="radio" name="model" value="sketchy"> Free-hand objects <span class="muted">(experimental)</span></label>
+    </div>
+  </section>
+
+  <section class="panels">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Your sketch</h2>
+        <div class="buttons">
+          <button type="button" id="undo">Undo</button>
+          <button type="button" id="clear">Clear</button>
+          <label class="button">Upload<input type="file" id="upload" accept="image/*" hidden></label>
+        </div>
+      </div>
+      <canvas id="draw" width="512" height="512" aria-label="Drawing area: draw with the mouse or a finger"></canvas>
+      <p class="hint">Draw thin lines with inner details (laces, seams, straps, pockets). A bare outline gives only coloured edges.</p>
+      <div class="examples" id="examples" aria-label="Examples"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Generated photo</h2>
+        <button type="button" id="generate" class="primary" disabled>Generate</button>
+      </div>
+      <canvas id="out" width="128" height="128" aria-label="Generated photo"></canvas>
+      <p id="status" class="status" role="status">Draw something or pick an example.</p>
+      <details>
+        <summary>What the model sees</summary>
+        <canvas id="seen" width="128" height="128" aria-label="Processed input"></canvas>
+        <p class="hint">Your sketch, cropped, centred and scaled to 128 × 128 px. Drawn strokes are thinned to
+          1 px, like the edge maps the models were trained on.</p>
+      </details>
+    </div>
+  </section>
+
+  <footer>
+    Trained at 128 × 128 px on 5,000 images per dataset, so expect plausible shapes and guessed colours,
+    not photo quality. U-Net generator + PatchGAN discriminator (Isola et al., 2017), run with
+    <a href="https://onnxruntime.ai/" target="_blank" rel="noopener">ONNX Runtime Web</a>.
+  </footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
