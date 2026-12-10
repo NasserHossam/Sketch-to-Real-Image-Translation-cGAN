@@ -1,11 +1,16 @@
-"""Run notebooks/train_kaggle.ipynb on Kaggle from the command line.
+"""Run the project's Kaggle notebooks from the command line.
 
 Needs a Kaggle API token at %USERPROFILE%\\.kaggle\\kaggle.json
 (kaggle.com → Settings → API → Create New Token).
 
-    python tools/kaggle_run.py push       # upload as a PRIVATE notebook with GPU + internet, and start it
-    python tools/kaggle_run.py status     # queued / running / complete / error
-    python tools/kaggle_run.py download   # fetch the outputs into checkpoints/sketchy and outputs/sketchy
+    python tools/kaggle_run.py push [job]       # upload as a PRIVATE notebook with GPU + internet, and start it
+    python tools/kaggle_run.py status [job]     # queued / running / complete / error
+    python tools/kaggle_run.py download [job]   # fetch the outputs into the project
+
+Jobs:
+    sketchy      notebooks/train_kaggle.ipynb              -> checkpoints/sketchy, outputs/sketchy
+    upsampling   notebooks/experiment_upsampling_kaggle.ipynb
+                 -> checkpoints/experiments/upsampling/<mode>, outputs/experiments/upsampling_edges2handbags
 """
 import json
 import os
@@ -14,9 +19,13 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SLUG = "sketch-to-real-pix2pix-sketchy"
-PUSH_DIR = os.path.join(ROOT, "kaggle_push")
 KAGGLE = os.path.join(ROOT, ".venv", "Scripts", "kaggle.exe")
+JOBS = {
+    "sketchy": {"slug": "sketch-to-real-pix2pix-sketchy", "title": "Sketch-to-Real Pix2Pix Sketchy",
+                "notebook": "train_kaggle.ipynb"},
+    "upsampling": {"slug": "pix2pix-upsampling-experiment", "title": "Pix2Pix Upsampling Experiment",
+                   "notebook": "experiment_upsampling_kaggle.ipynb"},
+}
 
 
 def username():
@@ -31,48 +40,67 @@ def run(*args):
     return subprocess.run([KAGGLE, *args], check=True, text=True)
 
 
-def push():
-    user = username()
-    os.makedirs(PUSH_DIR, exist_ok=True)
-    shutil.copy(os.path.join(ROOT, "notebooks", "train_kaggle.ipynb"), PUSH_DIR)
+def push(job):
+    user, j = username(), JOBS[job]
+    push_dir = os.path.join(ROOT, "kaggle_push", job)
+    os.makedirs(push_dir, exist_ok=True)
+    shutil.copy(os.path.join(ROOT, "notebooks", j["notebook"]), push_dir)
     meta = {
-        "id": f"{user}/{SLUG}",
-        "title": "Sketch-to-Real Pix2Pix Sketchy",
-        "code_file": "train_kaggle.ipynb",
-        "language": "python",
-        "kernel_type": "notebook",
-        "is_private": True,
-        "enable_gpu": True,
-        "enable_internet": True,
+        "id": f"{user}/{j['slug']}", "title": j["title"], "code_file": j["notebook"],
+        "language": "python", "kernel_type": "notebook", "is_private": True,
+        "enable_gpu": True, "enable_internet": True,
         "dataset_sources": [], "competition_sources": [], "kernel_sources": [],
     }
-    with open(os.path.join(PUSH_DIR, "kernel-metadata.json"), "w") as f:
+    with open(os.path.join(push_dir, "kernel-metadata.json"), "w") as f:
         json.dump(meta, f, indent=1)
-    run("kernels", "push", "-p", PUSH_DIR)
-    print(f"\nStarted. Watch it at https://www.kaggle.com/code/{user}/{SLUG}")
+    run("kernels", "push", "-p", push_dir)
+    print(f"\nStarted. Watch it at https://www.kaggle.com/code/{user}/{j['slug']}")
 
 
-def status():
-    run("kernels", "status", f"{username()}/{SLUG}")
+def status(job):
+    run("kernels", "status", f"{username()}/{JOBS[job]['slug']}")
 
 
-def download():
-    tmp = os.path.join(ROOT, "kaggle_output")
+def _move(src, dst):
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.move(src, dst)
+
+
+def download(job):
+    tmp = os.path.join(ROOT, "kaggle_output", job)
     os.makedirs(tmp, exist_ok=True)
-    run("kernels", "output", f"{username()}/{SLUG}", "-p", tmp)
-    ck, out = os.path.join(ROOT, "checkpoints", "sketchy"), os.path.join(ROOT, "outputs", "sketchy")
-    os.makedirs(ck, exist_ok=True); os.makedirs(out, exist_ok=True)
+    run("kernels", "output", f"{username()}/{JOBS[job]['slug']}", "-p", tmp)
     moved = 0
     for dirpath, _, files in os.walk(tmp):
+        rel = os.path.relpath(dirpath, tmp).replace("\\", "/")
         for name in files:
             src = os.path.join(dirpath, name)
-            if name in ("best_generator.pt", "generator.pt"):
-                shutil.move(src, os.path.join(ck, name)); moved += 1
-            elif name.endswith((".png", ".txt", ".log")):
-                dst = "train_log_kaggle.txt" if name == "train_log.txt" else name
-                shutil.move(src, os.path.join(out, dst)); moved += 1
-    print(f"moved {moved} files into checkpoints/sketchy and outputs/sketchy")
+            if job == "sketchy":
+                if name in ("best_generator.pt", "generator.pt"):
+                    dst = os.path.join(ROOT, "checkpoints", "sketchy", name)
+                elif name.endswith((".png", ".txt", ".log")):
+                    dst = os.path.join(ROOT, "outputs", "sketchy",
+                                       "train_log_kaggle.txt" if name == "train_log.txt" else name)
+                else:
+                    continue
+            else:  # upsampling: <mode>/... and comparison/...
+                top = rel.split("/")[0]
+                if name.endswith(".pt") and top in ("deconv", "resize"):
+                    dst = os.path.join(ROOT, "checkpoints", "experiments", "upsampling", top, name)
+                elif top == "comparison":
+                    dst = os.path.join(ROOT, "outputs", "experiments", "upsampling_edges2handbags", name)
+                elif top in ("deconv", "resize") and name.endswith((".png", ".txt")):
+                    dst = os.path.join(ROOT, "outputs", "experiments", "upsampling_edges2handbags", top, name)
+                else:
+                    continue
+            _move(src, dst)
+            moved += 1
+    print(f"moved {moved} files")
 
 
 if __name__ == "__main__":
-    {"push": push, "status": status, "download": download}[sys.argv[1] if len(sys.argv) > 1 else "status"]()
+    action = sys.argv[1] if len(sys.argv) > 1 else "status"
+    job = sys.argv[2] if len(sys.argv) > 2 else "sketchy"
+    if job not in JOBS:
+        raise SystemExit(f"unknown job {job!r}; choose from {list(JOBS)}")
+    {"push": push, "status": status, "download": download}[action](job)
