@@ -9,3 +9,4 @@ scikit-image
 torchmetrics
 jupyter
 torch-fidelity
+gradio
