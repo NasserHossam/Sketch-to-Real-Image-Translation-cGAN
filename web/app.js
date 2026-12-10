@@ -1,12 +1,12 @@
 // In-browser Pix2Pix demo: draw or upload a sketch, run the generator with ONNX Runtime Web.
 "use strict";
 
-const SIZE = 128; // the models were trained at 128 x 128 px
+const SIZES = { shoes: 256, handbags: 256, sketchy: 128 }; // training resolution of each model
 const HF_BASE = "https://huggingface.co/NasserHossam/sketch-to-real-pix2pix/resolve/main/";
 // ?models=local loads from ./models/ (for testing with locally exported files)
 const MODEL_BASE = new URLSearchParams(location.search).get("models") === "local" ? "models/" : HF_BASE;
 const EXAMPLES = ["shoe_1", "shoe_2", "handbag_1", "handbag_2"];
-const CACHE_NAME = "pix2pix-models-v1";
+const CACHE_NAME = "pix2pix-models-v2"; // v2: 256 px shoes and handbags
 
 ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
 
@@ -82,7 +82,7 @@ function greyOf(imgData) {
 }
 
 // Crop to the dark pixels and centre them on a white square with an 8% margin.
-function frameDrawing() {
+function frameDrawing(SIZE) {
   const W = draw.width, H = draw.height, g = greyOf(ctx.getImageData(0, 0, W, H));
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] < 200) {
@@ -126,9 +126,9 @@ function thin(bin, W, H) {
   }
 }
 
-// Returns a Float32Array (1 x 3 x 128 x 128, values in [-1, 1]) and shows it in "What the model sees".
-function prepareInput() {
-  const framed = frameDrawing();
+// Returns a Float32Array (1 x 3 x SIZE x SIZE, values in [-1, 1]) and shows it in "What the model sees".
+function prepareInput(SIZE) {
+  const framed = frameDrawing(SIZE);
   if (!framed) return null;
   const imgData = framed.getImageData(0, 0, SIZE, SIZE);
   let g = greyOf(imgData);
@@ -144,6 +144,8 @@ function prepareInput() {
     x[i] = r / 127.5 - 1; x[n + i] = gg / 127.5 - 1; x[2 * n + i] = b / 127.5 - 1;
     d[4 * i] = r; d[4 * i + 1] = gg; d[4 * i + 2] = b; d[4 * i + 3] = 255;
   }
+  seen.width = seen.height = SIZE;
+  $("size").textContent = `${SIZE} × ${SIZE}`;
   seen.getContext("2d").putImageData(imgData, 0, 0);
   return x;
 }
@@ -159,7 +161,7 @@ async function fetchModel(name) {
   if (hit) return new Uint8Array(await hit.arrayBuffer());
   const res = await fetch(url);
   if (!res.ok) throw new Error(`could not download the model (${res.status})`);
-  const total = +res.headers.get("content-length") || 84e6;
+  const total = +res.headers.get("content-length") || 1e8;
   const reader = res.body.getReader(), chunks = [];
   let got = 0;
   for (;;) {
@@ -189,9 +191,9 @@ async function getSession(name) {
 
 async function generate() {
   if (busy) return;
-  const x = prepareInput();
+  const name = document.querySelector("input[name=model]:checked").value, SIZE = SIZES[name];
+  const x = prepareInput(SIZE);
   if (!x) { setStatus("The canvas is empty: draw some dark lines first."); return; }
-  const name = document.querySelector("input[name=model]:checked").value;
   busy = true; redraw();
   try {
     const session = await getSession(name);
@@ -203,6 +205,7 @@ async function generate() {
       for (let c = 0; c < 3; c++) img.data[4 * i + c] = (Math.max(-1, Math.min(1, y[c * n + i])) + 1) * 127.5;
       img.data[4 * i + 3] = 255;
     }
+    out.width = out.height = SIZE;
     out.getContext("2d").putImageData(img, 0, 0);
     setStatus(`Done in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
   } catch (err) {

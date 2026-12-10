@@ -3,7 +3,7 @@
     python tools/export_onnx.py
 
 Writes exports/onnx/<name>.onnx. Weights are stored as float16 and cast back to float32 inside
-the graph, which halves the download (about 84 MB instead of 167 MB per model) while every
+the graph, which halves the download (79-109 MB per model instead of twice that) while every
 operation still runs in float32, so any ONNX runtime, including onnxruntime-web's WebAssembly
 backend, can run it. Each export is checked against the PyTorch model.
 """
@@ -20,9 +20,9 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from models import load_generator  # noqa: E402
 
 MODELS = {
-    "shoes": "checkpoints/best_generator.pt",
-    "handbags": "checkpoints/edges2handbags/best_generator.pt",
-    "sketchy": "checkpoints/sketchy/best_generator.pt",
+    "shoes": "checkpoints/edges2shoes_256/best_generator.pt",                  # 256 px (Kaggle GPU)
+    "handbags": "checkpoints/experiments/upsampling/resize/best_generator.pt",  # 256 px, resize-conv
+    "sketchy": "checkpoints/sketchy/best_generator.pt",                        # 128 px
 }
 OUT = os.path.join(ROOT, "exports", "onnx")
 

@@ -11,7 +11,7 @@
   <header>
     <h1>Sketch → Real photo</h1>
     <p>A Pix2Pix conditional GAN that turns a sketch into a photo. It runs <strong>entirely in your
-      browser</strong>: nothing is uploaded. Each model downloads once (about 84 MB) and is then
+      browser</strong>: nothing is uploaded. Each model downloads once (80–110 MB) and is then
       cached. <a href="https://github.com/NasserHossam/Sketch-to-Real-Image-Translation-cGAN" target="_blank" rel="noopener">Code, training and results</a></p>
   </header>
 
@@ -43,19 +43,20 @@
         <h2>Generated photo</h2>
         <button type="button" id="generate" class="primary" disabled>Generate</button>
       </div>
-      <canvas id="out" width="128" height="128" aria-label="Generated photo"></canvas>
+      <canvas id="out" width="256" height="256" aria-label="Generated photo"></canvas>
       <p id="status" class="status" role="status">Draw something or pick an example.</p>
       <details>
         <summary>What the model sees</summary>
-        <canvas id="seen" width="128" height="128" aria-label="Processed input"></canvas>
-        <p class="hint">Your sketch, cropped, centred and scaled to 128 × 128 px. Drawn strokes are thinned to
+        <canvas id="seen" width="256" height="256" aria-label="Processed input"></canvas>
+        <p class="hint">Your sketch, cropped, centred and scaled to <span id="size">256 × 256</span> px. Drawn strokes are thinned to
           1 px, like the edge maps the models were trained on.</p>
       </details>
     </div>
   </section>
 
   <footer>
-    Trained at 128 × 128 px on 5,000 images per dataset, so expect plausible shapes and guessed colours,
+    Shoes and handbags: 256 × 256 px, trained on a Kaggle GPU. Free-hand objects: 128 × 128 px, trained on a CPU.
+    Expect plausible shapes and guessed colours,
     not photo quality. U-Net generator + PatchGAN discriminator (Isola et al., 2017), run with
     <a href="https://onnxruntime.ai/" target="_blank" rel="noopener">ONNX Runtime Web</a>.
   </footer>
