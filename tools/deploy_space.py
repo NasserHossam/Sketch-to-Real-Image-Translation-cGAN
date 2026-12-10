@@ -10,7 +10,7 @@ One-time setup: a free account, a token with "write" permission, then `hf auth l
     python tools/export_onnx.py                  # creates exports/onnx/*.onnx
     python tools/deploy_space.py [--name sketch-to-real-pix2pix] [--skip-models]
 
-web/app.js loads the models from huggingface.co/nirokingg/sketch-to-real-pix2pix; if you deploy
+web/app.js loads the models from huggingface.co/NasserHossam/sketch-to-real-pix2pix; if you deploy
 under another account or name, change HF_BASE there first.
 """
 import argparse

@@ -4,7 +4,7 @@ A from-scratch PyTorch implementation of **Pix2Pix** that turns sketches and edg
 realistic photos, trained and compared on three datasets: **Edges2Shoes**, **Edges2Handbags** and
 the free-hand **Sketchy** database.
 
-**[▶ Try the live demo in your browser](https://huggingface.co/spaces/nirokingg/sketch-to-real-pix2pix)**
+**[▶ Try the live demo in your browser](https://huggingface.co/spaces/NasserHossam/sketch-to-real-pix2pix)**
 
 ![Sketch, generated and real images for shoes and handbags](assets/hero.png)
 
@@ -12,7 +12,7 @@ the free-hand **Sketchy** database.
 
 ## Try it
 
-**[Live demo](https://huggingface.co/spaces/nirokingg/sketch-to-real-pix2pix)**: draw a shoe or a
+**[Live demo](https://huggingface.co/spaces/NasserHossam/sketch-to-real-pix2pix)**: draw a shoe or a
 handbag, or pick an example, and get a generated photo. The model runs **in your browser** with
 ONNX Runtime Web: nothing is uploaded, and each model (84 MB) downloads once and is then cached.
 Generating takes about 0.3 s.
@@ -30,7 +30,7 @@ python tools/export_onnx.py    # in-browser version: export the models to ONNX (
 python tools/deploy_space.py   # ...and publish them plus web/ on Hugging Face (after hf auth login)
 ```
 
-ONNX models: [huggingface.co/nirokingg/sketch-to-real-pix2pix](https://huggingface.co/nirokingg/sketch-to-real-pix2pix).
+ONNX models: [huggingface.co/NasserHossam/sketch-to-real-pix2pix](https://huggingface.co/NasserHossam/sketch-to-real-pix2pix).
 
 ## Results
 

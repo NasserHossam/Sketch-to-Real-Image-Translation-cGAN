@@ -2,7 +2,7 @@
 "use strict";
 
 const SIZE = 128; // the models were trained at 128 x 128 px
-const HF_BASE = "https://huggingface.co/nirokingg/sketch-to-real-pix2pix/resolve/main/";
+const HF_BASE = "https://huggingface.co/NasserHossam/sketch-to-real-pix2pix/resolve/main/";
 // ?models=local loads from ./models/ (for testing with locally exported files)
 const MODEL_BASE = new URLSearchParams(location.search).get("models") === "local" ? "models/" : HF_BASE;
 const EXAMPLES = ["shoe_1", "shoe_2", "handbag_1", "handbag_2"];
