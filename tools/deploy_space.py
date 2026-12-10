@@ -56,17 +56,17 @@ tags:
 
 # Pix2Pix sketch → photo generators (ONNX)
 
-U-Net generators from a Pix2Pix conditional GAN, trained at 128 × 128 px on 5,000 pairs per dataset.
-Exported to ONNX for in-browser use (weights stored as float16, computation in float32).
+U-Net generators from a Pix2Pix conditional GAN, exported to ONNX for in-browser use
+(weights stored as float16, computation in float32). Scores on 200 validation images.
 
-| File | Trained on | Val L1 ↓ | PSNR ↑ | SSIM ↑ |
-|---|---|---|---|---|
-| `shoes.onnx` | Edges2Shoes | 0.083 | 15.0 dB | 0.733 |
-| `handbags.onnx` | Edges2Handbags | 0.112 | 13.5 dB | 0.627 |
-| `sketchy.onnx` | Sketchy (free-hand, experimental) | 0.239 | 10.8 dB | 0.204 |
+| File | Trained on | Size | Upsampling | Val L1 ↓ | PSNR ↑ | SSIM ↑ |
+|---|---|---|---|---|---|---|
+| `shoes.onnx` | Edges2Shoes, 20,000 pairs × 15 epochs (Kaggle GPU) | 256 px | transposed conv | 0.073 | 16.1 dB | 0.748 |
+| `handbags.onnx` | Edges2Handbags, 10,000 pairs × 15 epochs (Kaggle GPU) | 256 px | resize + conv | 0.111 | 13.8 dB | 0.641 |
+| `sketchy.onnx` | Sketchy, 5,000 pairs (CPU; free-hand, experimental) | 128 px | transposed conv | 0.239 | 10.8 dB | 0.204 |
 
-Input `sketch`: float32 `[1, 3, 128, 128]`, dark lines on white, scaled to [-1, 1].
-Output `photo`: float32 `[1, 3, 128, 128]` in [-1, 1].
+Input `sketch`: float32 `[1, 3, S, S]`, dark lines on white, scaled to [-1, 1] (S = 256, or 128 for Sketchy).
+Output `photo`: float32 `[1, 3, S, S]` in [-1, 1].
 
 Live demo: https://huggingface.co/spaces/{space_repo}. Code, training and PyTorch weights: {github}
 """
