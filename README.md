@@ -8,6 +8,19 @@ the free-hand **Sketchy** database.
 
 *Validation examples (never seen in training), 128 × 128 px. Full write-up: [REPORT.md](REPORT.md) · [REPORT.docx](REPORT.docx)*
 
+## Try it
+
+```bash
+pip install -r requirements.txt
+python app.py        # opens a Gradio demo at http://127.0.0.1:7860
+```
+
+Draw a shoe or a handbag, or upload one of the example edge maps, and the model generates a
+photo. The trained models are downloaded from the [v1.0 release](../../releases) on first use. The
+demo centres the drawing and thins the strokes to 1 px, so it looks like the edge maps the models
+were trained on. Drawings with inner details (seams, laces, straps) work far better than bare
+outlines. To host it as a free Hugging Face Space: `hf auth login`, then `python tools/deploy_space.py`.
+
 ## Results
 
 Best checkpoint per dataset, on 200 validation images. All three runs use identical settings
@@ -58,9 +71,11 @@ on shoes.
 
 **The fix being tested.** `--upsample resize` replaces each transposed convolution with a
 nearest-neighbour 2× resize followed by a 3 × 3 convolution, which covers every output pixel
-evenly. Everything else stays identical. The two variants are compared at 256 px on a GPU, by
-running [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) once with each setting. Its
-last cell runs [`tools/compare_upsampling.py`](tools/compare_upsampling.py), which reports
+evenly. Everything else stays identical. The two variants are compared on Edges2Handbags at
+256 px on a GPU: [`notebooks/experiment_upsampling_kaggle.ipynb`](notebooks/experiment_upsampling_kaggle.ipynb)
+trains both (`python tools/kaggle_run.py push upsampling`), and
+[`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) can do the same on Colab. Both finish
+with [`tools/compare_upsampling.py`](tools/compare_upsampling.py), which reports
 L1, PSNR, SSIM, the checkerboard score, FID and LPIPS, and saves example and zoomed-in grids.
 One caveat: the resize generator has fewer parameters (39.2 M vs 54.4 M at 256 px), because its
 kernels are 3 × 3 instead of 4 × 4.
@@ -131,7 +146,10 @@ tools/
   report_to_docx.py   REPORT.md -> REPORT.docx
   run_all.ps1         crash-proof training queue (resumes after a crash)
   build_*_notebook.py generate the Colab / Kaggle notebooks from src/
-  kaggle_run.py       push / monitor / download a Kaggle run from the command line
+  kaggle_run.py       push / monitor / download Kaggle runs (jobs: sketchy, upsampling)
+  build_kaggle_experiment.py  generates the upsampling-experiment notebook
+  deploy_space.py     publishes app.py as a Hugging Face Space
+app.py                Gradio demo: draw or upload a sketch, get a photo
 notebooks/            GPU training notebooks
 outputs/final/        results tables (results.md, results.json), comparison grids, curves
 ```
