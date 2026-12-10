@@ -36,6 +36,35 @@ Best checkpoint per dataset, on 200 validation images. All three runs use identi
 
 ![Validation L1 per epoch](outputs/final/curve_L1.png)
 
+## Experiment: removing the checkerboard artefact (in progress)
+
+The generated images, especially handbags, carry a faint woven grid. The paper's generator
+upsamples with 4 × 4 stride-2 **transposed convolutions**, whose kernels overlap unevenly between
+neighbouring output pixels, and stacking 7–8 of them repeats that unevenness as a grid
+([Odena et al., 2016](https://distill.pub/2016/deconv-checkerboard/)).
+
+**Measuring it.** `src/evaluate.py` reports a **checkerboard score**. It compares the image's
+power spectrum at the grid frequencies (periods of 2 and 4 pixels) with the neighbouring
+frequencies. A natural photo scores about 1; a visible grid scores higher. The v1.0 models:
+
+| Model (v1.0, transposed conv) | Checkerboard score ↓ | Real photos |
+|---|---|---|
+| Edges2Shoes | 2.02 | 1.09 |
+| Edges2Handbags | 3.53 | 1.18 |
+| Sketchy | 10.38 | 1.39 |
+
+The ranking matches what the images show: the strong grid on handbags and Sketchy, the faint one
+on shoes.
+
+**The fix being tested.** `--upsample resize` replaces each transposed convolution with a
+nearest-neighbour 2× resize followed by a 3 × 3 convolution, which covers every output pixel
+evenly. Everything else stays identical. The two variants are compared at 256 px on a GPU, by
+running [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) once with each setting. Its
+last cell runs [`tools/compare_upsampling.py`](tools/compare_upsampling.py), which reports
+L1, PSNR, SSIM, the checkerboard score, FID and LPIPS, and saves example and zoomed-in grids.
+One caveat: the resize generator has fewer parameters (39.2 M vs 54.4 M at 256 px), because its
+kernels are 3 × 3 instead of 4 × 4.
+
 ## Method
 
 | Part | Design |
@@ -44,7 +73,7 @@ Best checkpoint per dataset, on 200 validation images. All three runs use identi
 | Discriminator | 70 × 70 PatchGAN conditioned on the sketch (6-channel input), 2.8 M parameters |
 | Loss | adversarial BCE + 100 × L1 reconstruction |
 | Training | Adam (2e-4, β₁ 0.5), batch 4, random jitter + flip applied identically to sketch and photo, linear lr decay, best-epoch checkpointing, resumable |
-| Metrics | L1, PSNR, SSIM on held-out validation images |
+| Metrics | L1, PSNR, SSIM and checkerboard score on held-out validation images; FID and LPIPS with `--extra` |
 
 ## Quickstart
 
@@ -92,11 +121,12 @@ src/
   dataset.py          paired sketch|photo loader, jitter augmentation
   models.py           U-Net generator, PatchGAN discriminator, save/load helpers
   train.py            training loop: lr decay, per-epoch validation, best checkpoint, --resume
-  evaluate.py         L1 / PSNR / SSIM
+  evaluate.py         L1 / PSNR / SSIM / checkerboard score (+ FID / LPIPS)
   infer.py            sketch -> image, single file or folder
   prepare_sketchy.py  Sketchy -> aligned pairs, split by photo
 tools/
   make_results.py     final metrics, comparison grids, training curves
+  compare_upsampling.py  transposed conv vs resize-conv: metrics, example and zoom grids
   make_hero.py        the README image
   report_to_docx.py   REPORT.md -> REPORT.docx
   run_all.ps1         crash-proof training queue (resumes after a crash)
@@ -111,15 +141,17 @@ outputs/final/        results tables (results.md, results.json), comparison grid
 - Trained at 128 px on 5,000 images per dataset on a laptop CPU. The original paper uses 256 px
   and the full datasets, so its images are sharper.
 - A checkerboard pattern from the transposed convolutions is visible, especially on handbags.
-  Resize-convolution upsampling is the standard fix.
-- L1, PSNR and SSIM measure agreement with the one real photo, not realism. FID and LPIPS would
-  measure realism.
+  The resize-convolution experiment above tests the fix.
+- L1, PSNR and SSIM measure agreement with the one real photo, not realism. FID and LPIPS
+  (`--extra`) measure realism, but FID on only 200 validation images is high and noisy, so it is
+  only meaningful for comparing models on the same images.
 - Free-hand sketches need a model that does not assume pixel alignment.
 
 ## References
 
 - Isola et al., *Image-to-Image Translation with Conditional Adversarial Networks*, CVPR 2017
 - Sangkloy et al., *The Sketchy Database*, SIGGRAPH 2016
+- Odena, Dumoulin, Olah, *Deconvolution and Checkerboard Artifacts*, Distill 2016
 - Datasets: UT Zappos50K (Yu & Grauman, 2014) and the iGAN handbags (Zhu et al., 2016), via the Pix2Pix authors
 
 ## License
