@@ -21,3 +21,7 @@ kaggle_output/
 
 # demo: models downloaded from the GitHub release
 weights/
+
+# in-browser demo: exported models (hosted on Hugging Face, not in git)
+exports/
+web/models/
