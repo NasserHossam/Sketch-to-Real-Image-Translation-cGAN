@@ -102,17 +102,26 @@ on shoes.
 else stays identical: Edges2Handbags at 256 px, the same 10,000 training pairs, 15 epochs,
 batch size 4, the same schedule, best epoch chosen by validation L1, on a Kaggle T4 GPU.
 
-**Result: resize-conv wins on every metric** (200 validation images):
+**Result: the grid shrinks on both datasets, but overall quality improves only on handbags.**
+The comparison was then repeated on Edges2Shoes (20,000 pairs, otherwise the same settings).
+Scores on 200 validation images each:
 
-| Upsampling | L1 ↓ | PSNR ↑ | SSIM ↑ | Checkerboard ↓ | FID ↓ | LPIPS ↓ |
-|---|---|---|---|---|---|---|
-| Transposed conv (paper) | 0.119 | 13.51 dB | 0.616 | 4.38 | 175.1 | 0.375 |
-| **Resize + conv** | **0.111** | **13.81 dB** | **0.641** | **2.22** | **145.3** | **0.334** |
+| Dataset | Upsampling | L1 ↓ | PSNR ↑ | SSIM ↑ | Checkerboard ↓ | FID ↓ | LPIPS ↓ |
+|---|---|---|---|---|---|---|---|
+| Handbags | Transposed conv (paper) | 0.119 | 13.51 dB | 0.616 | 4.38 | 175.1 | 0.375 |
+| Handbags | Resize + conv | **0.111** | **13.81 dB** | **0.641** | **2.22** | **145.3** | **0.334** |
+| Shoes | Transposed conv (paper) | **0.073** | **16.12 dB** | **0.748** | 2.83 | **122.9** | **0.227** |
+| Shoes | Resize + conv | 0.078 | 15.66 dB | 0.736 | **1.50** | 129.5 | 0.249 |
 
-Real photos score 1.19 on the checkerboard measure. The change halves the excess grid energy
-and cuts FID, the realism measure, by 17%, with 28% fewer parameters (39.2 M vs 54.4 M).
-In the images the difference is larger than the numbers suggest: in empty background areas
-the transposed-conv model paints pink gridded blotches, which the resize-conv model never does.
+- **Checkerboard:** the score falls by about half on both datasets (real photos: 1.19 for handbags,
+  1.29 for shoes), with 28% fewer parameters (39.2 M vs 54.4 M).
+- **Handbags:** every other metric improves too. In the examples below, the transposed-conv model
+  paints pink gridded blotches into empty background and the resize-conv model does not.
+- **Shoes:** every other metric gets slightly worse, and the colours are patchier. The grid was
+  faint there to begin with, so there was less to gain. The demo therefore uses resize-conv for
+  handbags and transposed conv for shoes.
+
+**Handbags**
 
 Rows: sketch, transposed conv, resize + conv, real photo.
 
@@ -122,15 +131,20 @@ Rows: sketch, transposed conv, resize + conv, real photo.
 
 ![Zoomed-in crops](outputs/final/upsampling_zoom.png)
 
-**Caveats.** One run per variant, so part of the gap may be run-to-run noise; validation L1
-swings a lot between epochs on handbags (the transposed-conv model's best epoch was the 3rd).
-The checkerboard score and the images agree, though, and they are the point of the change.
+**Shoes** (same rows)
+
+![Upsampling comparison on shoes](outputs/final/upsampling_shoes_examples.jpg)
+
+**Caveats.** One run per variant and dataset, and validation L1 swings a lot between epochs (the
+best epochs were 3 and 7 on handbags, 15 and 6 on shoes), so the quality differences may be partly
+run-to-run noise. The checkerboard reduction is the finding that held on both datasets.
 
 Reproduce: `python tools/kaggle_run.py push upsampling` runs
 [`notebooks/experiment_upsampling_kaggle.ipynb`](notebooks/experiment_upsampling_kaggle.ipynb)
 on Kaggle (or use [`notebooks/train_colab.ipynb`](notebooks/train_colab.ipynb) on Colab), and
 [`tools/compare_upsampling.py`](tools/compare_upsampling.py) produces the table and images.
-Raw numbers: [`outputs/final/upsampling_results.json`](outputs/final/upsampling_results.json).
+The shoes pair is the `shoes256` and `shoes256_resize` jobs. Raw numbers:
+[handbags](outputs/final/upsampling_results.json), [shoes](outputs/final/upsampling_shoes_results.json).
 
 ## Method
 
@@ -213,8 +227,8 @@ outputs/final/        results tables (results.md, results.json), comparison grid
 - The v1.0 models were trained at 128 px on 5,000 images per dataset on a laptop CPU. v2.0
   retrains shoes and handbags at 256 px on a GPU, but still on a subset (10,000–20,000 pairs, 15
   epochs); the paper uses the full datasets, and Sketchy is still 128 px.
-- The v2.0 shoes model still uses transposed convolutions, so it keeps a faint grid; retraining it
-  with `--upsample resize`, as the experiment above suggests, is the obvious next step.
+- The shoes model keeps a faint grid: resize-conv removed most of it but scored worse otherwise.
+  Repeating the comparison over several seeds would show which quality differences are real.
 - L1, PSNR and SSIM measure agreement with the one real photo, not realism. FID and LPIPS
   (`--extra`) measure realism, but FID on only 200 validation images is high and noisy, so it is
   only meaningful for comparing models on the same images.
