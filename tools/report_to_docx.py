@@ -67,6 +67,12 @@ def add_table(doc, rows):
             add_inline(p, row[j] if j < len(row) else "", size=size, bold=(i == 0))
             if i == 0:
                 shade(cell, "DCE6F2")
+    if ncols == 2 and max(len(r[0]) for r in body) <= 30:  # short labels: give the text the room
+        table.autofit = False
+        for col, width in zip(table.columns, (Cm(4), Cm(12))):
+            col.width = width
+            for cell in col.cells:
+                cell.width = width
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
 
 
