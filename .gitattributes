@@ -1,0 +1,2 @@
+# The notebooks are generated from src/ by tools/build_*.py, so leave them out of the language statistics.
+*.ipynb linguist-detectable=false
