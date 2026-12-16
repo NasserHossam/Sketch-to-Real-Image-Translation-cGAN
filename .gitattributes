@@ -1,2 +1,3 @@
-# The notebooks are generated from src/ by tools/build_*.py, so leave them out of the language statistics.
-*.ipynb linguist-detectable=false
+# The notebooks are generated from src/ by tools/build_*.py: leave them out of the language
+# statistics and collapse them in diffs.
+*.ipynb linguist-generated=true linguist-detectable=false
