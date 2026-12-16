@@ -127,7 +127,7 @@ Rows: sketch, transposed conv, resize + conv, real photo.
 
 ![Upsampling comparison](outputs/final/upsampling_examples.jpg)
 
-32 × 32 px crops, enlarged 4×, where the grid is visible on the transposed-conv row:
+64 × 64 px crops, enlarged 4×, where the grid is visible on the transposed-conv row:
 
 ![Zoomed-in crops](outputs/final/upsampling_zoom.png)
 

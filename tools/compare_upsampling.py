@@ -8,7 +8,7 @@ Evaluates both on the same validation images (L1, PSNR, SSIM, checkerboard score
   results.md     metric table, including the real photos' checkerboard score as the baseline
   results.json
   examples.png   rows: sketch / transposed conv / resize-conv / real photo
-  zoom.png       the same, 4x enlarged 32 x 32 px crops, where the checkerboard is visible
+  zoom.png       the same, 4x enlarged centre crops (a quarter of the image size), where the checkerboard is visible
 """
 import argparse
 import json
@@ -84,7 +84,7 @@ def main():
     with torch.no_grad():
         rows = [denorm(sketch)] + [denorm(G(sketch)) for G, _ in models.values()] + [denorm(real)]
     save_image(torch.cat(rows), os.path.join(out, "examples.png"), nrow=len(idx), padding=4, pad_value=1)
-    c = size // 4  # 32 x 32 crop from the centre, where the object usually is
+    c = size // 4  # crop from the centre (64 x 64 at 256 px), where the object usually is
     crops = [F.interpolate(r[:, :, size // 2 - c // 2:size // 2 + c // 2, size // 2 - c // 2:size // 2 + c // 2],
                            scale_factor=4, mode="nearest") for r in rows]
     save_image(torch.cat(crops), os.path.join(out, "zoom.png"), nrow=len(idx), padding=4, pad_value=1)
