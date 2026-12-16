@@ -13,6 +13,8 @@ Jobs:
     upsampling   notebooks/experiment_upsampling_kaggle.ipynb
                  -> checkpoints/experiments/upsampling/<mode>, outputs/experiments/upsampling_edges2handbags
     shoes256     notebooks/train_kaggle_edges2shoes.ipynb  -> checkpoints/edges2shoes_256, outputs/edges2shoes_256
+    shoes256_resize  notebooks/train_kaggle_edges2shoes_resize.ipynb
+                 -> checkpoints/edges2shoes_256_resize, outputs/edges2shoes_256_resize
 """
 import json
 import os
@@ -29,6 +31,9 @@ JOBS = {
                    "notebook": "experiment_upsampling_kaggle.ipynb"},
     "shoes256": {"slug": "sketch-to-real-pix2pix-shoes-256", "title": "Sketch-to-Real Pix2Pix Shoes 256",
                  "notebook": "train_kaggle_edges2shoes.ipynb"},
+    "shoes256_resize": {"slug": "sketch-to-real-pix2pix-shoes-256-resize",
+                        "title": "Sketch-to-Real Pix2Pix Shoes 256 Resize",
+                        "notebook": "train_kaggle_edges2shoes_resize.ipynb"},
 }
 
 
@@ -79,11 +84,12 @@ def download(job):
         rel = os.path.relpath(dirpath, tmp).replace("\\", "/")
         for name in files:
             src = os.path.join(dirpath, name)
-            if job == "shoes256":
+            if job in ("shoes256", "shoes256_resize"):
+                run_name = job.replace("shoes256", "edges2shoes_256")
                 if name == "best_generator.pt":
-                    dst = os.path.join(ROOT, "checkpoints", "edges2shoes_256", name)
+                    dst = os.path.join(ROOT, "checkpoints", run_name, name)
                 elif name.endswith((".png", ".txt")):
-                    dst = os.path.join(ROOT, "outputs", "edges2shoes_256", name)
+                    dst = os.path.join(ROOT, "outputs", run_name, name)
                 else:
                     continue
             elif job == "sketchy":

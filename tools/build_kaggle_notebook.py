@@ -3,6 +3,7 @@
 Re-run after changing anything in src/ so the notebook stays in sync:
     python tools/build_kaggle_notebook.py                         # Sketchy  -> notebooks/train_kaggle.ipynb
     python tools/build_kaggle_notebook.py --dataset edges2shoes   # -> notebooks/train_kaggle_edges2shoes.ipynb
+    python tools/build_kaggle_notebook.py --dataset edges2shoes --upsample resize   # -> ..._edges2shoes_resize.ipynb
 """
 import argparse
 import json
@@ -10,7 +11,9 @@ import os
 
 _p = argparse.ArgumentParser()
 _p.add_argument("--dataset", default="sketchy", choices=["sketchy", "edges2shoes", "edges2handbags"])
-DATASET = _p.parse_args().dataset
+_p.add_argument("--upsample", default="deconv", choices=["deconv", "resize"])
+_args = _p.parse_args()
+DATASET, UPSAMPLE = _args.dataset, _args.upsample
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_FILES = ["dataset.py", "models.py", "evaluate.py", "train.py", "infer.py", "prepare_sketchy.py"]
@@ -49,13 +52,14 @@ To add the results to the local project, put them in `checkpoints/sketchy/` (mod
     code("""
 DATASET = "%s"       # "sketchy", "edges2shoes" or "edges2handbags"
 IMG_SIZE = 256
+UPSAMPLE = "%s"       # "deconv" (the paper) or "resize" (resize + conv, no checkerboard)
 EPOCHS = 15
 DECAY_START = 8           # learning rate decays linearly to ~0 after this epoch
 BATCH_SIZE = 4
 MAX_VAL = 200             # same validation size as the local runs
 # Training images per epoch (None = all). Capped so 15 epochs fit well inside Kaggle's 12-hour limit.
 MAX_SAMPLES = {"sketchy": 20000, "edges2shoes": 20000, "edges2handbags": 20000}[DATASET]
-""" % DATASET),
+""" % (DATASET, UPSAMPLE)),
     md("## 2. Folders\nCode and data go to `/tmp` (not saved); checkpoints, logs and images go to `/kaggle/working` (saved as the notebook's Output)."),
     code("""
 import os
@@ -105,7 +109,7 @@ print("train:", len(os.listdir(f"data/{DATASET}/train")), " val:", len(os.listdi
     code("""
 limit = f"--max_samples {MAX_SAMPLES}" if MAX_SAMPLES else ""
 !python src/train.py --data_root data/{DATASET} --img_size {IMG_SIZE} --epochs {EPOCHS} \\
-    --decay_start {DECAY_START} --batch_size {BATCH_SIZE} --max_val {MAX_VAL} --num_workers 4 {limit} \\
+    --decay_start {DECAY_START} --batch_size {BATCH_SIZE} --max_val {MAX_VAL} --num_workers 4 --upsample {UPSAMPLE} {limit} \\
     --ckpt_dir "{OUT_DIR}" --out_dir "{OUT_DIR}" 2>&1 | tee "{OUT_DIR}/train_log.txt" | grep --line-buffered -E "Device|Train:|done in|best|Best|Error|Traceback"
 """),
     md("## 6. Results"),
@@ -141,7 +145,7 @@ nb = {
                  "kaggle": {"accelerator": "gpu", "isInternetEnabled": True}},
     "nbformat": 4, "nbformat_minor": 4,
 }
-name = "train_kaggle.ipynb" if DATASET == "sketchy" else f"train_kaggle_{DATASET}.ipynb"
+name = "train_kaggle" + ("" if DATASET == "sketchy" else f"_{DATASET}") + ("_resize" if UPSAMPLE == "resize" else "") + ".ipynb"
 out = os.path.join(ROOT, "notebooks", name)
 with open(out, "w", encoding="utf-8") as f:
     json.dump(nb, f, indent=1)
