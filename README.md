@@ -4,11 +4,13 @@ A from-scratch PyTorch implementation of **Pix2Pix** that turns sketches and edg
 realistic photos, trained and compared on three datasets: **Edges2Shoes**, **Edges2Handbags** and
 the free-hand **Sketchy** database.
 
+[![tests](https://github.com/NasserHossam/Sketch-to-Real-Image-Translation-cGAN/actions/workflows/tests.yml/badge.svg)](https://github.com/NasserHossam/Sketch-to-Real-Image-Translation-cGAN/actions/workflows/tests.yml)
+
 **[▶ Try the live demo in your browser](https://huggingface.co/spaces/NasserHossam/sketch-to-real-pix2pix)**
 
 ![Sketch, generated and real images for shoes and handbags](assets/hero.png)
 
-*Validation examples (never seen in training), 128 × 128 px. Full write-up: [REPORT.md](REPORT.md) · [REPORT.docx](REPORT.docx)*
+*Validation examples (never seen in training), 256 × 256 px. Full write-up: [REPORT.md](REPORT.md) · [REPORT.docx](REPORT.docx)*
 
 ## Try it
 
@@ -26,7 +28,7 @@ Running it yourself:
 
 ```bash
 pip install -r requirements.txt
-python app.py                  # Gradio version, http://127.0.0.1:7860 (models download from the v1.0 release)
+python app.py                  # Gradio version, http://127.0.0.1:7860 (models download from the releases)
 python tools/export_onnx.py    # in-browser version: export the models to ONNX (exports/onnx/)
 python tools/deploy_space.py   # ...and publish them plus web/ on Hugging Face (after hf auth login)
 ```
@@ -169,8 +171,8 @@ pip install -r requirements.txt
 [Releases](../../releases) page, then:
 
 ```bash
-python src/infer.py --input my_sketch.png --weights best_generator_edges2shoes.pt
-python src/infer.py --input data/edges2shoes/val --paired --limit 16 --weights best_generator_edges2shoes.pt
+python src/infer.py --input my_sketch.png --weights best_generator_edges2shoes_256.pt
+python src/infer.py --input data/edges2shoes/val --paired --limit 16 --weights best_generator_edges2shoes_256.pt
 ```
 
 Results are written to `outputs/inference/`. The image size is read from the weights file.
@@ -212,10 +214,11 @@ tools/
   report_to_docx.py   REPORT.md -> REPORT.docx
   run_all.ps1         crash-proof training queue (resumes after a crash)
   build_*_notebook.py generate the Colab / Kaggle notebooks from src/
-  kaggle_run.py       push / monitor / download Kaggle runs (jobs: sketchy, upsampling)
+  kaggle_run.py       push / monitor / download Kaggle runs (jobs are listed at the top of the file)
   build_kaggle_experiment.py  generates the upsampling-experiment notebook
   export_onnx.py      exports the generators to ONNX (float16 weights) for the browser
   deploy_space.py     publishes the ONNX models and web/ on Hugging Face
+tests/                smoke tests, no dataset needed: python -m unittest discover -s tests
 web/                  in-browser demo (HTML/JS, ONNX Runtime Web)
 app.py                Gradio demo: draw or upload a sketch, get a photo
 notebooks/            GPU training notebooks
