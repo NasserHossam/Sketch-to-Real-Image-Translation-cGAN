@@ -12,8 +12,10 @@ import os
 _p = argparse.ArgumentParser()
 _p.add_argument("--dataset", default="sketchy", choices=["sketchy", "edges2shoes", "edges2handbags"])
 _p.add_argument("--upsample", default="deconv", choices=["deconv", "resize"])
+_p.add_argument("--seed", type=int, default=None, help="repeat a run with a fixed training seed")
 _args = _p.parse_args()
-DATASET, UPSAMPLE = _args.dataset, _args.upsample
+DATASET, UPSAMPLE, SEED = _args.dataset, _args.upsample, _args.seed
+SEED_ARG = "" if SEED is None else f" --seed {SEED}"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_FILES = ["dataset.py", "models.py", "evaluate.py", "train.py", "infer.py", "prepare_sketchy.py"]
@@ -109,7 +111,7 @@ print("train:", len(os.listdir(f"data/{DATASET}/train")), " val:", len(os.listdi
     code("""
 limit = f"--max_samples {MAX_SAMPLES}" if MAX_SAMPLES else ""
 !python src/train.py --data_root data/{DATASET} --img_size {IMG_SIZE} --epochs {EPOCHS} \\
-    --decay_start {DECAY_START} --batch_size {BATCH_SIZE} --max_val {MAX_VAL} --num_workers 4 --upsample {UPSAMPLE} {limit} \\
+    --decay_start {DECAY_START} --batch_size {BATCH_SIZE} --max_val {MAX_VAL} --num_workers 4 --upsample {UPSAMPLE}""" + SEED_ARG + """ {limit} \\
     --ckpt_dir "{OUT_DIR}" --out_dir "{OUT_DIR}" 2>&1 | tee "{OUT_DIR}/train_log.txt" | grep --line-buffered -E "Device|Train:|done in|best|Best|Error|Traceback"
 """),
     md("## 6. Results"),
@@ -145,7 +147,7 @@ nb = {
                  "kaggle": {"accelerator": "gpu", "isInternetEnabled": True}},
     "nbformat": 4, "nbformat_minor": 4,
 }
-name = "train_kaggle" + ("" if DATASET == "sketchy" else f"_{DATASET}") + ("_resize" if UPSAMPLE == "resize" else "") + ".ipynb"
+name = "train_kaggle" + ("" if DATASET == "sketchy" else f"_{DATASET}") + ("_resize" if UPSAMPLE == "resize" else "") + ("" if SEED is None else f"_seed{SEED}") + ".ipynb"
 out = os.path.join(ROOT, "notebooks", name)
 with open(out, "w", encoding="utf-8") as f:
     json.dump(nb, f, indent=1)

@@ -6,8 +6,14 @@ Run it from the command line with:  python tools/kaggle_run.py push upsampling
 
 Re-run this builder after changing src/ or tools/compare_upsampling.py.
 """
+import argparse
 import json
 import os
+
+_p = argparse.ArgumentParser()
+_p.add_argument("--seed", type=int, default=None, help="repeat the experiment with a fixed training seed")
+SEED = _p.parse_args().seed
+SEED_ARG = "" if SEED is None else f" --seed {SEED}"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_FILES = ["dataset.py", "models.py", "evaluate.py", "train.py"]
@@ -27,7 +33,7 @@ cells = [
 # Pix2Pix upsampling experiment: transposed conv vs resize-conv
 
 The paper's U-Net upsamples with 4x4 stride-2 transposed convolutions, which leave a checkerboard
-pattern. This notebook trains the model twice with identical data, seed-free settings and
+pattern. This notebook trains the model twice with identical data, settings and
 schedule, changing only the upsampling layer, and compares L1, PSNR, SSIM, a checkerboard score,
 FID and LPIPS on the same validation images.
 
@@ -76,7 +82,7 @@ for mode in ("deconv", "resize"):
     print(f"===== {mode} =====", flush=True)
     !python src/train.py --data_root data/{DATASET} --img_size {IMG_SIZE} --epochs {EPOCHS} \\
         --decay_start {DECAY_START} --batch_size {BATCH_SIZE} --max_samples {MAX_SAMPLES} --max_val {MAX_VAL} \\
-        --num_workers 4 --upsample {mode} --ckpt_dir "{out}" --out_dir "{out}" 2>&1 \\
+        --num_workers 4 --upsample {mode}""" + SEED_ARG + """ --ckpt_dir "{out}" --out_dir "{out}" 2>&1 \\
         | tee "{out}/train_log.txt" | grep --line-buffered -E "Device|upsampling|Train:|done in|Best|Error|Traceback"
 """),
     md("## 5. Compare"),
@@ -105,7 +111,8 @@ nb = {
                  "kaggle": {"accelerator": "gpu", "isInternetEnabled": True}},
     "nbformat": 4, "nbformat_minor": 4,
 }
-out = os.path.join(ROOT, "notebooks", "experiment_upsampling_kaggle.ipynb")
+out = os.path.join(ROOT, "notebooks",
+                   "experiment_upsampling_kaggle" + ("" if SEED is None else f"_seed{SEED}") + ".ipynb")
 with open(out, "w", encoding="utf-8") as f:
     json.dump(nb, f, indent=1)
 print("wrote", out)
