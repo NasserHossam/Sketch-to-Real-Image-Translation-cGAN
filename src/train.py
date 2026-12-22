@@ -14,6 +14,7 @@ Quick smoke test on CPU:
 """
 import argparse
 import os
+import random
 import time
 
 import torch
@@ -48,6 +49,9 @@ def parse_args():
     p.add_argument("--num_workers", type=int, default=2)
     p.add_argument("--resume", default=None, help="path to a checkpoint to resume from")
     p.add_argument("--log_every", type=int, default=200)
+    p.add_argument("--seed", type=int, default=None,
+                   help="seed the weights, shuffling and augmentation, for repeated runs (GPU maths stays "
+                        "slightly non-deterministic)")
     return p.parse_args()
 
 
@@ -66,6 +70,10 @@ def main():
         args.decay_start = args.epochs // 2
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
+    if args.seed is not None:
+        random.seed(args.seed)
+        torch.manual_seed(args.seed)  # also seeds the data-loader workers
+        print(f"Seed: {args.seed}")
     os.makedirs(args.out_dir, exist_ok=True)
     os.makedirs(args.ckpt_dir, exist_ok=True)
 
