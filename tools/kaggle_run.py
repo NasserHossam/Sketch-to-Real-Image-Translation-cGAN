@@ -23,7 +23,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KAGGLE = os.path.join(ROOT, ".venv", "Scripts", "kaggle.exe")
+KAGGLE = [sys.executable, "-m", "kaggle"]  # works even if the venv was moved to another PC
 JOBS = {
     "sketchy": {"slug": "sketch-to-real-pix2pix-sketchy", "title": "Sketch-to-Real Pix2Pix Sketchy",
                 "notebook": "train_kaggle.ipynb"},
@@ -46,7 +46,7 @@ def username():
 
 def run(*args):
     print(">", "kaggle", *args)
-    return subprocess.run([KAGGLE, *args], check=True, text=True)
+    return subprocess.run([*KAGGLE, *args], check=True, text=True)
 
 
 def push(job):
