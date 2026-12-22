@@ -3,7 +3,7 @@
     python app.py          # then open http://127.0.0.1:7860
 
 Uses the trained generators from checkpoints/ if present, otherwise downloads them from the
-GitHub v1.0 release. Also runs as a Hugging Face Space (this file is the Space's entry point).
+GitHub releases: the 256 px shoes and handbags models from v2.0, the 128 px Sketchy model from v1.0.
 """
 import os
 import sys
@@ -20,11 +20,13 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from dataset import denorm  # noqa: E402
 from models import load_generator  # noqa: E402
 
-RELEASE = "https://github.com/NasserHossam/Sketch-to-Real-Image-Translation-cGAN/releases/download/v1.0"
-MODELS = {  # label: (release file, local checkpoint)
-    "Shoes": ("best_generator_edges2shoes.pt", "checkpoints/best_generator.pt"),
-    "Handbags": ("best_generator_edges2handbags.pt", "checkpoints/edges2handbags/best_generator.pt"),
-    "Free-hand objects (Sketchy, experimental)": ("best_generator_sketchy.pt", "checkpoints/sketchy/best_generator.pt"),
+RELEASES = "https://github.com/NasserHossam/Sketch-to-Real-Image-Translation-cGAN/releases/download"
+MODELS = {  # label: (release tag, release file, local checkpoint)
+    "Shoes": ("v2.0", "best_generator_edges2shoes_256.pt", "checkpoints/edges2shoes_256/best_generator.pt"),
+    "Handbags": ("v2.0", "best_generator_edges2handbags_256_resize.pt",
+                 "checkpoints/experiments/upsampling/resize/best_generator.pt"),
+    "Free-hand objects (Sketchy, experimental)": ("v1.0", "best_generator_sketchy.pt",
+                                                  "checkpoints/sketchy/best_generator.pt"),
 }
 CACHE = os.path.join(ROOT, "weights")
 _loaded = {}
@@ -32,14 +34,14 @@ _loaded = {}
 
 def get_model(label):
     if label not in _loaded:
-        release_file, local = MODELS[label]
+        tag, release_file, local = MODELS[label]
         path = os.path.join(ROOT, local)
         if not os.path.exists(path):
             path = os.path.join(CACHE, release_file)
             if not os.path.exists(path):
                 os.makedirs(CACHE, exist_ok=True)
                 print(f"downloading {release_file} ...")
-                urllib.request.urlretrieve(f"{RELEASE}/{release_file}", path + ".part")
+                urllib.request.urlretrieve(f"{RELEASES}/{tag}/{release_file}", path + ".part")
                 os.replace(path + ".part", path)
         _loaded[label] = load_generator(path, "cpu")
     return _loaded[label]
@@ -112,7 +114,7 @@ with gr.Blocks(title="Sketch to Real: Pix2Pix") as demo:
     gr.Markdown(
         "# Sketch → Real photo (Pix2Pix)\n"
         "Draw a shoe or a handbag with thin black lines, or upload an edge map, then press **Generate**. "
-        "The models were trained at 128 × 128 px on 5,000 images each "
+        "Shoes and handbags use 256 × 256 px models, free-hand objects a 128 × 128 px one "
         "([code and results](https://github.com/NasserHossam/Sketch-to-Real-Image-Translation-cGAN)), "
         "so expect plausible shapes and guessed colours, not photo quality.\n\n"
         "**Best results:** the examples in the *Upload* tab, or drawings with inner details (seams, "
