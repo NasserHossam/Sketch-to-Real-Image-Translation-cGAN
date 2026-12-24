@@ -19,8 +19,9 @@ produce a realistic photo, which shows the limit of Pix2Pix's pixel-alignment as
 We then train at 256 × 256 on a GPU. With four times the training data, the shoes model improves to
 **L1 0.073, PSNR 16.1 dB and SSIM 0.748**. Finally, we test a fix for the checkerboard pattern that
 the paper's transposed convolutions leave in the images. Replacing them with resize + convolution
-roughly halves a checkerboard score on both handbags and shoes, but improves overall quality only on
-handbags (FID 175 → 145) and slightly lowers it on shoes (FID 123 → 130).
+cuts a checkerboard score by 45–72% on handbags and shoes. Over three runs per dataset,
+overall quality clearly improves on handbags (mean FID 170 → 147) but is mixed on shoes (mean FID
+143 → 128, while LPIPS gets worse in every run).
 
 ## 1. Problem
 
@@ -234,15 +235,18 @@ for the real photos. This matches what the images show.
 
 **Setup.** The variant replaces each transposed convolution with a nearest-neighbour 2× resize followed
 by a 3 × 3 convolution, which covers every output pixel evenly. For each dataset, both versions were
-trained at 256 px with the same data, schedule and settings. The variant has 28% fewer parameters
+trained at 256 px with the same data, schedule and settings, three times each: once without a fixed
+seed, then with seeds 1 and 2. The variant has 28% fewer parameters
 (39.2 M vs 54.4 M), because its kernels are smaller.
 
-| Dataset | Upsampling | L1 ↓ | PSNR ↑ | SSIM ↑ | Checkerboard ↓ | FID ↓ | LPIPS ↓ |
+| Dataset | Upsampling | L1 ↓ | PSNR (dB) ↑ | SSIM ↑ | Checkerboard ↓ | FID ↓ | LPIPS ↓ |
 |---|---|---|---|---|---|---|---|
-| Handbags | Transposed conv | 0.119 | 13.5 | 0.616 | 4.38 | 175.1 | 0.375 |
-| Handbags | Resize + conv | **0.111** | **13.8** | **0.641** | **2.22** | **145.3** | **0.334** |
-| Shoes | Transposed conv | **0.073** | **16.1** | **0.748** | 2.83 | **122.9** | **0.227** |
-| Shoes | Resize + conv | 0.078 | 15.7 | 0.736 | **1.50** | 129.5 | 0.249 |
+| Handbags | Transposed conv | 0.118 (0.116–0.119) | 13.48 (13.43–13.51) | 0.623 (0.616–0.628) | 4.75 (4.08–5.78) | 170.4 (163.9–175.1) | 0.368 (0.358–0.375) |
+| Handbags | Resize + conv | **0.113** (0.110–0.118) | 13.68 (13.33–13.90) | 0.637 (0.617–0.652) | **2.02** (1.60–2.24) | **146.7** (141.7–153.1) | **0.341** (0.332–0.356) |
+| Shoes | Transposed conv | 0.078 (0.073–0.083) | 15.61 (15.11–16.12) | 0.742 (0.730–0.748) | 2.91 (2.82–3.09) | 142.5 (122.9–164.6) | **0.226** (0.220–0.231) |
+| Shoes | Resize + conv | 0.081 (0.078–0.083) | 15.33 (15.02–15.66) | 0.744 (0.736–0.750) | **1.35** (1.27–1.50) | 128.1 (121.5–133.3) | 0.246 (0.245–0.249) |
+
+Each cell is the mean of three runs, with the lowest and highest in brackets. **Bold** marks a variant that won in all three. The figures are from the first run.
 
 ![Handbags: sketch, transposed conv, resize + conv, real](outputs/final/upsampling_examples.jpg)
 
@@ -250,16 +254,15 @@ trained at 256 px with the same data, schedule and settings. The variant has 28%
 
 ![Shoes: sketch, transposed conv, resize + conv, real](outputs/final/upsampling_shoes_examples.jpg)
 
-- **The checkerboard shrinks on both datasets.** The score falls by about half, to 2.22 on handbags and 1.50
-  on shoes (real photos: 1.19 and 1.29).
-- **Handbags improve on every metric.** In the examples, the transposed-conv model paints pink
-  gridded blotches into empty background, and the resize + conv model does not.
-- **Shoes get slightly worse on every other metric**, and their colours are patchier. The grid was faint
-  on shoes to begin with, so there was less to gain.
-- **Only the checkerboard result is consistent.** Each version was trained once per dataset, and validation
-  L1 swings widely between epochs, up to 0.37 on handbags (best epochs: 3 and 7 on handbags, 15 and 6 on
-  shoes). The quality differences
-  may therefore be partly run-to-run noise.
+- **The checkerboard shrinks in all six comparisons**, by 45–72% (real photos score 1.19 on
+  handbags and 1.29 on shoes), with 28% fewer parameters (39.2 M vs 54.4 M).
+- **Handbags improve overall.** L1, FID and LPIPS are better in all three runs, PSNR and SSIM in two.
+- **Shoes are mixed.** LPIPS is worse with resize + conv in all three runs. FID is better in two, and
+  L1, PSNR and SSIM change winner from run to run.
+- **One run can mislead.** The first shoe run alone gave FID 123 → 130, worse with resize + conv; the
+  next two gave 165 → 122 and 140 → 133.
+- **Caveats.** Three runs are a small sample, and validation L1 swings widely between epochs, up to 0.37
+  on handbags.
 
 The handbag scores here should not be compared with §5.4, which used a different validation set.
 
@@ -295,7 +298,8 @@ discriminator learning rate would likely help further.
 **Limitations.**
 - **Training budget.** Even the 256 px runs use 10,000–20,000 pairs and 15 epochs. The Pix2Pix paper
   trains on the full datasets, so absolute quality here is lower.
-- **Single runs.** Each model was trained once, so small differences between models may be noise.
+- **Few runs.** The models in §5.1–5.6 were trained once each, and §5.7 has three runs per variant, so
+  small differences may be noise.
 - **Metrics.** PSNR, SSIM and L1 reward pixel agreement with the one real photo and penalise a realistic
   shoe in a different colour. FID and LPIPS were added for §5.7, but FID on 200 images is noisy. A
   human study would measure realism better.
@@ -312,11 +316,11 @@ where sketch and photo are not pixel-aligned. The two most useful training chang
 learning-rate decay and keeping the best epoch by validation L1.
 
 Training shoes at 256 px with more data improved every score (L1 0.073, SSIM 0.748). Replacing transposed
-convolutions with resize + convolution roughly halved the checkerboard score on both datasets tested. It
-improved overall quality on handbags but not on shoes, so it is worth using where the grid is
-strong rather than by default.
+convolutions with resize + convolution cut the checkerboard score in every run on both datasets.
+It improved overall quality on handbags but gave mixed results on shoes, so it is worth using where
+the grid is strong rather than by default.
 
-The next steps are repeating the upsampling comparison over several seeds, training on the full
+The next steps are more repeats of the upsampling comparison, training on the full
 datasets, a multimodal generator for colour, and, for free-hand sketches, models that do not assume
 alignment (for example a category-conditioned or unpaired approach such as CycleGAN).
 
